@@ -1,16 +1,3 @@
-"""
-train.py - Entrenamiento de la U-Net (UNetCompacta) para segmentación semántica
-de imágenes satelitales (dataset nikolkoo/SatelliteSegmentation).
-  
-Uso:
-    python train.py
- 
-Salidas (carpeta outputs/ junto a este archivo):
-    outputs/best_model.pth
-    outputs/history.csv
-    outputs/plots/loss.png, iou.png, dice.png
-"""
- 
 # 1. IMPORTACIONES
 
 import csv
@@ -876,7 +863,7 @@ def main():
         "val_dice": val_dice_list
     })
  
-    guardar_resultados(modelo, history)
+    guardar_resultados(modelo, history, img_size)
  
  
 # ============================================================
@@ -898,13 +885,56 @@ def guardar_grafica(epochs, train_vals, val_vals, titulo, ylabel, ruta):
     plt.close(fig)
  
  
-def guardar_resultados(modelo, history):
+def exportar_onnx(modelo, img_size):
+    import onnx
+
+    modelo.eval()
+    device = next(modelo.parameters()).device
+    alto, ancho = img_size
+    entrada = torch.randn(1, 3, alto, ancho, device=device)
+
+    with torch.no_grad():
+        salida = modelo(entrada)
+
+    if salida.shape[1] != NUM_CLASSES:
+        raise ValueError(
+            f"Se esperaban {NUM_CLASSES} clases, pero el modelo genera "
+            f"{salida.shape[1]}."
+        )
+
+    ruta_onnx = OUTPUT_DIR / "modelo_unet.onnx"
+
+    torch.onnx.export(
+        modelo,
+        entrada,
+        str(ruta_onnx),
+        input_names=["imagen"],
+        output_names=["logits"],
+        dynamic_axes={
+            "imagen": {0: "batch_size"},
+            "logits": {0: "batch_size"}
+        },
+        opset_version=17,
+        do_constant_folding=True,
+        dynamo=False
+    )
+
+    modelo_onnx = onnx.load(str(ruta_onnx))
+    onnx.checker.check_model(modelo_onnx)
+
+    print(f"Modelo ONNX exportado y validado: {ruta_onnx}")
+    print(f"Tamaño ONNX: {ruta_onnx.stat().st_size / (1024**2):.2f} MB")
+
+
+def guardar_resultados(modelo, history, img_size):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
  
     # El notebook guarda los pesos finales (última época) como "unet_best.pth";
     # no existe un criterio de selección por métrica de validación.
     torch.save(modelo.state_dict(), OUTPUT_DIR / "best_model.pth")
+
+    exportar_onnx(modelo, img_size)
  
     history.to_csv(OUTPUT_DIR / "history.csv", index=False)
  
