@@ -15,7 +15,8 @@ Salidas (carpeta results/ junto a este archivo):
 
 import random
 from pathlib import Path
-
+import time
+import onnxruntime as ort
 import matplotlib
 matplotlib.use("Agg")  # backend sin pantalla
 import matplotlib.pyplot as plt
@@ -45,8 +46,8 @@ from train import (
     cargar_muestras,
 )
 
-
 WEIGHTS_PATH = OUTPUT_DIR / "best_model.pth"
+ONNX_PATH = OUTPUT_DIR / "modelo_unet.onnx"
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 PREDICTIONS_DIR = RESULTS_DIR / "predictions"
@@ -144,7 +145,82 @@ def cargar_modelo():
     modelo.eval()
 
     return modelo
+def exportar_onnx(modelo, img_size):
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    dummy_input = torch.randn(
+        1, 3, *img_size,
+        device=DEVICE
+    )
+
+    modelo.eval()
+
+    torch.onnx.export(
+        modelo,
+        dummy_input,
+        ONNX_PATH,
+        export_params=True,
+        opset_version=17,
+        do_constant_folding=True,
+        input_names=["imagen"],
+        output_names=["logits"],
+        dynamic_axes={
+            "imagen": {0: "batch_size"},
+            "logits": {0: "batch_size"}
+        },
+        dynamo=False
+    )
+
+    print(f"Modelo ONNX exportado: {ONNX_PATH}")
+
+
+class ModeloONNX(torch.nn.Module):
+
+    def __init__(self, ruta):
+        super().__init__()
+
+        self.sesion = ort.InferenceSession(
+            str(ruta),
+            providers=["CPUExecutionProvider"]
+        )
+
+        self.input_name = self.sesion.get_inputs()[0].name
+
+    def forward(self, images):
+        images_np = images.detach().cpu().numpy()
+
+        outputs = self.sesion.run(
+            None,
+            {self.input_name: images_np}
+        )[0]
+
+        return torch.from_numpy(outputs).to(images.device)
+
+
+def medir_rendimiento(modelo, test_loader):
+    modelo.eval()
+
+    tiempos = []
+    total_imagenes = 0
+
+    with torch.inference_mode():
+
+        for images, _ in test_loader:
+            images = images.cpu()
+
+            inicio = time.perf_counter()
+            modelo(images)
+            fin = time.perf_counter()
+
+            tiempos.append(fin - inicio)
+            total_imagenes += images.shape[0]
+
+    tiempo_total = sum(tiempos)
+
+    return {
+        "latencia_ms": tiempo_total / total_imagenes * 1000,
+        "fps": total_imagenes / tiempo_total
+    }
 
 
 def crear_metricas_por_clase():
@@ -360,20 +436,63 @@ def main():
     )
     print(f"Imágenes de test cargadas: {len(names_test)} | tamaño: {tuple(X_test.shape[-2:])}")
 
-    # Modelo
+
+    # Modelo PyTorch
     modelo = cargar_modelo()
     print(f"Pesos cargados desde: {WEIGHTS_PATH}")
 
-    # Evaluación
+    # Exportación ONNX
+    exportar_onnx(modelo, tuple(X_test.shape[-2:]))
+
+    # Carga del modelo ONNX
+    modelo_onnx = ModeloONNX(ONNX_PATH).to(DEVICE)
+
+    # Evaluación de ambos modelos
     res = evaluar(modelo, test_loader)
+    res_onnx = evaluar(modelo_onnx, test_loader)
 
-    # Visualización y guardado
-    rutas = visualizar_predicciones(modelo, names_test, X_test, Y_test)
+    # Visualizaciones
+    rutas = visualizar_predicciones(
+        modelo, names_test, X_test, Y_test
+    )
+
+    # Resultados originales
     guardar_resultados(res)
-    print(f"{len(rutas)} visualizaciones guardadas en: {PREDICTIONS_DIR}")
 
-    imprimir_resultados(len(names_test), res)
+    # Benchmark en CPU para ambos formatos
+    modelo_cpu = cargar_modelo().cpu()
+    modelo_onnx_cpu = ModeloONNX(ONNX_PATH)
 
+    rendimiento_torch = medir_rendimiento(modelo_cpu, test_loader)
+    rendimiento_onnx = medir_rendimiento(modelo_onnx_cpu, test_loader)
 
+    comparacion = pd.DataFrame([
+        {
+            "modelo": "PyTorch",
+            "test_loss": res["test_loss"],
+            "mIoU": res["miou"],
+            "mDice": res["mdice"],
+            "latencia_ms": rendimiento_torch["latencia_ms"],
+            "FPS": rendimiento_torch["fps"],
+            "tamano_MB": WEIGHTS_PATH.stat().st_size / (1024 ** 2)
+        },
+        {
+            "modelo": "ONNX",
+            "test_loss": res_onnx["test_loss"],
+            "mIoU": res_onnx["miou"],
+            "mDice": res_onnx["mdice"],
+            "latencia_ms": rendimiento_onnx["latencia_ms"],
+            "FPS": rendimiento_onnx["fps"],
+            "tamano_MB": ONNX_PATH.stat().st_size / (1024 ** 2)
+        }
+    ])
+
+    comparacion.to_csv(
+        RESULTS_DIR / "comparison_formats.csv",
+        index=False
+    )
+
+    print("\\nCOMPARACIÓN DE FORMATOS")
+    print(comparacion.to_string(index=False))
 if __name__ == "__main__":
     main()

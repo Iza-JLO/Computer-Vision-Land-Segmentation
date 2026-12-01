@@ -8,3 +8,4 @@ Pillow
 ultralytics==8.4.222
 onnx
 onnxruntime
+kagglehub

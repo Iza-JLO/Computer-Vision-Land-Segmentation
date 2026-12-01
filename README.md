@@ -64,3 +64,12 @@ Entrada: Imagen Satelital [B, 3, 256, 256]
                                                                                       │
                                                                                       ▼
                                                                       Salida: Logits [B, 6, 256, 256]
+
+
+## 10. Uso de IA Generativa y Créditos
+* **Uso de IA generativa:** Se utilizó **Google Gemini** como herramienta de asistencia técnica para:
+  * La estructuración de scripts de descarga y evaluación (`data/data_install.py`, `src/eval.py`).
+  * El diseño y depuración del pipeline de aumentación dirigida en 3 niveles con `torchvision.transforms.v2`.
+  * La redacción y formateo de la documentación técnica del repositorio (`README.md`, `datasheet.md`, `MODEL_CARD.md`, `robustez_y_despliegue.md` e `informe_etico.pdf`).
+* **Código base y material de clase:** Parte de la estructura inicial del flujo de entrenamiento, visualización de máscaras y métricas en PyTorch se basó en los notebooks de Google Colaboratory proporcionados por la profesora de la materia.
+* **Créditos de datos y librerías:** Conjunto de datos original proporcionado por **ESA WorldCover (Copernicus / Sentinel-2)** y empaquetado en Hugging Face por [`nikolkoo/SatelliteSegmentation`](https://huggingface.co/datasets/nikolkoo/SatelliteSegmentation) bajo licencia `CC BY 4.0`.
