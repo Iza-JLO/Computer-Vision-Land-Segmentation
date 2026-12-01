@@ -65,8 +65,9 @@ Entrada: Imagen Satelital [B, 3, 256, 256]
                                                                                       ▼
                                                                       Salida: Logits [B, 6, 256, 256]
 
+---
 
-## 10. Uso de IA Generativa y Créditos
+## 5. Uso de IA Generativa y Créditos
 * **Uso de IA generativa:** Se utilizó **Google Gemini** como herramienta de asistencia técnica para:
   * La estructuración de scripts de descarga y evaluación (`data/data_install.py`, `src/eval.py`).
   * El diseño y depuración del pipeline de aumentación dirigida en 3 niveles con `torchvision.transforms.v2`.
