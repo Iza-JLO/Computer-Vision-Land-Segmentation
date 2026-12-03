@@ -34,7 +34,7 @@ El proyecto utiliza el conjunto de datos [`nikolkoo/SatelliteSegmentation`](http
   * **Nivel moderado (clases minoritarias intermedias):** Grupo diedral + recortes con zoom suave (`RandomResizedCrop`, escala $0.70\text{–}1.0$, $p=0.4$), `ColorJitter` ($0.20/0.15$) y desenfoque gaussiano leve (`GaussianBlur`, $p=0.15$) simulando neblina atmosférica.
   * **Nivel intenso (clases críticas: *Suelo desnudo* y *Pastizales*):** Grupo diedral + `RandomResizedCrop` agresivo (escala $0.50\text{–}1.0$) o rotación afín libre ($\pm 10^\circ$ con escala $\ge 1.16$ para evitar esquinas vacías), `ColorJitter` ($0.25/0.20$, tono $0.02$), `GaussianBlur` ($p=0.25$) e inyección de ruido gaussiano de sensor ($\sigma \in [0.005, 0.02]$, $p=0.30$).
 
-📄 **Documentación detallada:** Consulta el análisis completo, distribución de píxeles y revisión de calidad en [`docs/datasheet.md`](docs/datasheet.md).
+**Documentación detallada:** Consulta el análisis completo, distribución de píxeles y revisión de calidad en [`docs/datasheet.md`](docs/datasheet.md).
 
 ---
 
@@ -67,6 +67,8 @@ Entrada: Imagen Satelital [B, 3, 256, 256]
 
 ---
 
+
+```
 ## 5. Uso de IA Generativa y Créditos
 * **Uso de IA generativa:** Se utilizó **Google Gemini** como herramienta de asistencia técnica para:
   * La estructuración de scripts de descarga y evaluación (`data/data_install.py`, `src/eval.py`).
@@ -74,3 +76,5 @@ Entrada: Imagen Satelital [B, 3, 256, 256]
   * La redacción y formateo de la documentación técnica del repositorio (`README.md`, `datasheet.md`, `MODEL_CARD.md`, `robustez_y_despliegue.md` e `informe_etico.pdf`).
 * **Código base y material de clase:** Parte de la estructura inicial del flujo de entrenamiento, visualización de máscaras y métricas en PyTorch se basó en los notebooks de Google Colaboratory proporcionados por la profesora de la materia.
 * **Créditos de datos y librerías:** Conjunto de datos original proporcionado por **ESA WorldCover (Copernicus / Sentinel-2)** y empaquetado en Hugging Face por [`nikolkoo/SatelliteSegmentation`](https://huggingface.co/datasets/nikolkoo/SatelliteSegmentation) bajo licencia `CC BY 4.0`.
+
+* Se utilizó el modelo **sonnet 5.5 de Claude** para el trabajo de debug a lo largo de la implementación del proyecto con mayor focalización en el apartado de app/ app_video.ipynb.
